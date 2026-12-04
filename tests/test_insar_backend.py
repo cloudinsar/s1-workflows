@@ -2,7 +2,6 @@ import json
 import logging
 
 import rioxarray
-from openeo import DataCube
 from openeo.internal.graph_building import PGNode
 from openeo.rest.stac_resource import StacResource
 from testutils import *

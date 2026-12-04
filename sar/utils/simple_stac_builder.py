@@ -305,7 +305,7 @@ def generate_catalog(
         json.dump(collection_stac, f, indent=2)
 
     try:
-        from pystac import Collection, Item
+        from pystac import Collection
 
         logging.basicConfig(level=logging.DEBUG)
 

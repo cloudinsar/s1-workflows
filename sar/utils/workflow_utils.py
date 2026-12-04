@@ -36,6 +36,7 @@ robust_requests_session.mount("https://", adapter)
 
 
 def setup_insar_environment():
+    # Could save 120Mb of ram by using python-json-logger instead.
     from openeo_driver.util.logging import (
         LOG_HANDLER_STDERR_JSON,
         LOGGING_CONTEXT_BATCH_JOB,
