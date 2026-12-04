@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 import base64
-import os
-import subprocess
-import sys
 import json
+import os
+import sys
 
-from sar.utils import simple_stac_builder
-from sar.utils import tiff_to_gtiff
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
