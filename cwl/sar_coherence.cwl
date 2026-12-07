@@ -197,7 +197,7 @@ $graph:
                 });
               }
       - class: DockerRequirement
-        dockerPull: ghcr.io/cloudinsar/openeo_insar:20261127T1318
+        dockerPull: ghcr.io/cloudinsar/openeo_insar:20261204T2324
       - class: NetworkAccess
         networkAccess: true
       - class: InlineJavascriptRequirement
@@ -309,7 +309,7 @@ $graph:
                 });
               }
       - class: DockerRequirement
-        dockerPull: ghcr.io/cloudinsar/openeo_insar:20261127T1318
+        dockerPull: ghcr.io/cloudinsar/openeo_insar:20261204T2324
       - class: NetworkAccess
         networkAccess: true
       - class: ResourceRequirement

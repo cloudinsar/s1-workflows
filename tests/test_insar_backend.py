@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 
 import rioxarray
 from openeo.internal.graph_building import PGNode
@@ -197,7 +198,15 @@ def test_sar_preprocessing(input_dict_path, auto_title):
         for tif_path in tif_paths:
             assert_tif_file_is_healthy(tif_path)
 
-        url = "https://s3.waw4-1.cloudferro.com/calrissian/pvc-91dd9cc8-952b-4f4a-abf9-77a9e32beb58/j-260511103149443793-cal-cwl-fbeee30d/qnu6gdwm/collection.json"
+        # The STAC root is only reported in the job logs: "result '<key>': generate_public_url()='...' generate_presigned_url()='...'"
+        url = None
+        for log in job.logs():
+            match = re.search(
+                r"result '[^']*collection\.json': .*?generate_presigned_url\(\)='([^']+)'", log["message"]
+            )
+            if match:
+                url = match.group(1)
+        assert url, "No collection.json result URL found in job logs"
         datacube_load = get_connection().load_stac(url)
         job = datacube_load.create_job(title=auto_title + " datacube_load")
         job.start_and_wait()
