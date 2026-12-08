@@ -55,31 +55,6 @@ $graph:
       The workflow is implemented using ESA SNAP operators and is defined as a Common Workflow Language (CWL) pipeline [sar_coherence.cwl](https://github.com/cloudinsar/s1-workflows/blob/main/cwl/sar_coherence.cwl).
       Interferometric coherence provides a quantitative measure of phase stability between acquisitions and is widely used to assess surface change and temporal decorrelation driven by factors such as snow cover, vegetation dynamics, surface moisture, or mass movement. Coherence time series can be used for a variety of scientific and operational applications, including land cover classification, change detection, and as a diagnostic input for more advanced SAR analysis workflows.
 
-      An example on how to use it:
-
-      ```python
-      import openeo
-
-      connection = openeo.connect("https://openeo.dataspace.copernicus.eu").authenticate_oidc()
-      stac_resource = connection.datacube_from_process(
-          "sentinel1_sar_coherence",
-          namespace="https://raw.githubusercontent.com/ESA-APEx/apex_algorithms/refs/heads/main/algorithm_catalog/eurac/sentinel1_sar_coherence/openeo_udp/sentinel1_sar_coherence.json",
-          **{
-              "temporal_extent": ["2018-01-28", "2018-02-04"],
-              "temporal_baseline": 6,
-              "burst_id": 329488,
-              "coherence_window_az": 2,
-              "coherence_window_rg": 10,
-              "polarization": "VH",
-              "sub_swath": "IW2"
-          }
-      )
-
-      job = stac_resource.create_job(title="sentinel1_sar_coherence test")
-      job.start_and_wait()
-      job.get_results().download_files()
-      ```
-
     requirements:
       - class: ScatterFeatureRequirement
       - class: StepInputExpressionRequirement
