@@ -14,7 +14,7 @@ doc: |
   The resulting co‑registered SLC stack provides the fundamental input for a wide range of advanced SAR analyses, including InSAR interferogram generation, coherence estimation, and polarimetric processing.
 requirements:
   DockerRequirement:
-    dockerPull: ghcr.io/cloudinsar/openeo_insar:20261204T2324
+    dockerPull: ghcr.io/cloudinsar/openeo_insar:20261211T1538
   NetworkAccess:
     networkAccess: true
   InitialWorkDirRequirement:
