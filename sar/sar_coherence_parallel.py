@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import base64
 import os
+import shutil
 import subprocess
 import sys
 
@@ -109,9 +110,17 @@ for pair in input_dict["InSAR_pairs"]:
     if missing_dates:
         raise ValueError(f"No burst found for date(s) {missing_dates} of InSAR pair {pair}")
 
-    output_filename_tmp = f"{result_folder}/tmp_S1_coh_2images_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif"
+    # Write SNAP output to local disk first. The result_folder can be an s3fs mount (Calrissian),
+    # where SNAP's random-access writes are slow and can fail with "No space left on device".
+    output_filename_tmp = (
+        f"{tmp_insar}/tmp_S1_coh_2images_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif"
+    )
+    output_filename = Path(
+        f"{result_folder}/S1_coh_2images_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif"
+    )
+    asset_paths.append(output_filename)
 
-    if not os.path.exists(output_filename_tmp):
+    if not os.path.exists(output_filename):
         gpt_cmd = [
             "gpt",
             str(repo_directory / "snap_graphs/coh_2images_GeoTiff.xml"),
@@ -124,11 +133,15 @@ for pair in input_dict["InSAR_pairs"]:
         ] + snap_extra_arguments
         exec_proc_retried(gpt_cmd, write_output=False)
 
-    output_filename = Path(f"{result_folder}/S1_coh_2images_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif")
-    asset_paths.append(output_filename)
-    if not os.path.exists(output_filename):
-        tiff_to_gtiff.tiff_to_gtiff(output_filename_tmp, output_filename)
-        Path(output_filename_tmp).rename(output_filename) # Don't re-writie SNAP outputs, but rename them to match the expected naming convention
+        tiff_to_gtiff.tiff_to_gtiff(output_filename_tmp)
+        # Copy to a temporary name first, so a partial file is never mistaken for a finished result
+        output_filename_partial = output_filename.with_name(output_filename.name + ".partial")
+        shutil.copyfile(output_filename_tmp, output_filename_partial)
+        output_filename_partial.rename(output_filename)
+
+    # Free local disk before the next pair
+    if os.path.exists(output_filename_tmp):
+        os.remove(output_filename_tmp)
 
 # slow when running outside Docker, because the whole home directory is scanned.
 simple_stac_builder.generate_catalog(

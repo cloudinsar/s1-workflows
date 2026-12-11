@@ -2,6 +2,7 @@
 import base64
 import glob
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -127,12 +128,18 @@ for pair in input_dict["InSAR_pairs"]:
     output_filename_tmp = f"{tmp_insar}/tmp_phase_coh_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}"
     prm_date = parse_date(pair[0])
     sec_date = parse_date(pair[1])
+    # Write SNAP output to local disk first. The result_folder can be an s3fs mount (Calrissian),
+    # where SNAP's random-access writes are slow and can fail with "No space left on device".
     result_path = os.path.join(
-        result_folder,
+        tmp_insar,
         f"tmp_geocoded_interferogram_{prm_date.strftime('%d%b%Y')}_{sec_date.strftime('%d%b%Y')}.tif",
     )
+    output_filename = Path(
+        f"{result_folder}/phase_coh_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif"
+    )
+    asset_paths.append(output_filename)
 
-    if not os.path.exists(result_path):
+    if not os.path.exists(output_filename):
         phase_bandname = f'Phase_ifg_{input_dict["sub_swath"]}_{input_dict["polarization"].upper()}_{prm_date.strftime("%d%b%Y")}_{sec_date.strftime("%d%b%Y")}'
         coh_bandname = f'coh_{input_dict["sub_swath"]}_{input_dict["polarization"].upper()}_{prm_date.strftime("%d%b%Y")}_{sec_date.strftime("%d%b%Y")}'
 
@@ -199,12 +206,18 @@ for pair in input_dict["InSAR_pairs"]:
             ] + snap_extra_arguments
         exec_proc_retried(gpt_cmd, write_output=False)
 
-    output_filename = Path(f"{result_folder}/phase_coh_{date_from_burst(prm_filename)}_{date_from_burst(sec_filename)}.tif")
-
-    asset_paths.append(output_filename)
-    if not os.path.exists(output_filename):
         tiff_to_gtiff.tiff_to_gtiff(result_path)
-        Path(result_path).rename(output_filename) # Don't re-writie SNAP outputs, but rename them to match the expected naming convention
+        # Copy to a temporary name first, so a partial file is never mistaken for a finished result
+        output_filename_partial = output_filename.with_name(output_filename.name + ".partial")
+        shutil.copyfile(result_path, output_filename_partial)
+        output_filename_partial.rename(output_filename)
+
+    # Free local disk before the next pair
+    for tmp_path in [output_filename_tmp, f"{output_filename_tmp}.data", f"{output_filename_tmp}.dim", result_path]:
+        if os.path.isdir(tmp_path):
+            shutil.rmtree(tmp_path, ignore_errors=True)
+        elif os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 _log.info("seconds since start: " + str((datetime.now() - start_time).seconds))
 
