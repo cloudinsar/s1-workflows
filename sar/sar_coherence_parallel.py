@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from sar.utils import simple_stac_builder, tiff_to_gtiff
+from sar.utils.orbit_files import prestage_orbit_files
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -72,12 +73,14 @@ for pair in input_dict["InSAR_pairs"]:
     for date in pair:
         flattened_pairs.add(parse_date(date).date())
 burst_paths = []
+used_bursts = []
 for burst in bursts:
     begin = parse_date(burst["BeginningDateTime"]).date()
     end = parse_date(burst["EndingDateTime"]).date()
     if begin not in flattened_pairs and end not in flattened_pairs:
         _log.info(f"Skipping burst {burst['BurstId']} ({begin} - {end})")
         continue
+    used_bursts.append(burst)
     cmd = [
         "bash",
         "sentinel1_burst_extractor.sh",
@@ -100,6 +103,9 @@ for burst in bursts:
         raise Exception("No files found in command output: " + str(output))
 
 _log.info(f"{burst_paths=!r}")
+
+# Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
+prestage_orbit_files(used_bursts)
 
 asset_paths = []
 

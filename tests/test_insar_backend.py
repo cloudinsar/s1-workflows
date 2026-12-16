@@ -20,8 +20,8 @@ def get_connection():
     import openeo
 
     # url = "https://openeo.stag.eu-nl.openeo-int.v1.dataspace.copernicus.eu/"  # OTC
-    # url = "https://openeo-staging.dataspace.copernicus.eu/"
-    url = "https://openeo.dataspace.copernicus.eu"
+    url = "https://openeo-staging.dataspace.copernicus.eu/"
+    # url = "https://openeo.dataspace.copernicus.eu"
     # url = "http://127.0.0.1:8080"
     basic_connection = openeo.connect(url)
     if "//127.0.0.1" in basic_connection.root_url:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 import base64
-from datetime import timedelta
 import sys
+from datetime import timedelta
 
-from sar.utils import simple_stac_builder
-from sar.utils import tiff_to_gtiff
+from sar.utils import simple_stac_builder, tiff_to_gtiff
+from sar.utils.orbit_files import prestage_orbit_files
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -81,6 +81,9 @@ for burst in bursts:
         raise Exception("No files found in command output: " + str(output))
 
 _log.info(f"{burst_paths=!r}")
+
+# Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
+prestage_orbit_files(bursts)
 
 date_to_path = {}
 for f in burst_paths:
