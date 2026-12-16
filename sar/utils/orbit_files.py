@@ -64,7 +64,7 @@ def find_orbit_product(mission: str, orbit_type: str, start: datetime, end: date
     )
     response = _session.get(
         "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
-        params={"$filter": odata_filter, "$orderby": "PublicationDate desc", "$top": 1},
+        params={"$filter": odata_filter, "$orderby": "PublicationDate desc", "$top": "1"},
         timeout=60,
     )
     response.raise_for_status()
