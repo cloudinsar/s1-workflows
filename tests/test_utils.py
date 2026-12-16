@@ -1,3 +1,5 @@
+import sys
+
 from testutils import *
 
 
@@ -21,4 +23,49 @@ def test_logging():
 
 def test_exec_proc_retried(fast_sleep):
     # Change the threshold in random_fail.py to do a propper test.
-    exec_proc_retried(["python", repository_root/ "tests/random_fail.py"])
+    exec_proc_retried([sys.executable, repository_root / "tests/random_fail.py"])
+
+
+_BURST_20230111 = {
+    "ParentProductName": "S1A_IW_SLC__1SDV_20230111T170832_20230111T170859_046739_059A6C_8895.SAFE",
+    "BeginningDateTime": "2023-01-11T17:08:57.382739Z",
+    "EndingDateTime": "2023-01-11T17:08:58.282599Z",
+}
+
+
+def test_prestage_orbit_file(tmp_path):
+    from sar.utils.orbit_files import prestage_orbit_file
+
+    setup_insar_environment()
+    orbit_file = prestage_orbit_file(_BURST_20230111, auxdata_path=tmp_path)
+    assert orbit_file == (
+        tmp_path
+        / "Orbits/Sentinel-1/POEORB/S1A/2023/01/S1A_OPER_AUX_POEORB_OPOD_20230131T080951_V20230110T225942_20230112T005942.EOF"
+    )
+    assert orbit_file.stat().st_size > 1_000_000
+    assert [p.name for p in orbit_file.parent.iterdir()] == [orbit_file.name]
+
+
+def test_prestage_orbit_file_month_boundary(tmp_path):
+    from sar.utils import orbit_files
+
+    burst = dict(
+        _BURST_20230111, BeginningDateTime="2023-02-01T00:02:00.000000Z", EndingDateTime="2023-02-01T00:02:01.000000Z"
+    )
+    product = {"Name": "S1A_OPER_AUX_POEORB_OPOD_X.EOF", "S3Path": "/eodata/x"}
+    with (
+        mock.patch.object(orbit_files, "find_orbit_product", return_value=product),
+        mock.patch.object(orbit_files, "_download_from_s3", side_effect=lambda s3, dest: dest.write_text("orbit")),
+    ):
+        orbit_files.prestage_orbit_file(burst, auxdata_path=tmp_path)
+    for month in ["01", "02"]:
+        assert (tmp_path / f"Orbits/Sentinel-1/POEORB/S1A/2023/{month}/S1A_OPER_AUX_POEORB_OPOD_X.EOF").exists()
+
+
+def test_prestage_orbit_files_failure_is_not_fatal(tmp_path, caplog):
+    from sar.utils import orbit_files
+
+    with mock.patch.object(orbit_files, "find_orbit_product", side_effect=ConnectionError("CDSE down")):
+        orbit_files.prestage_orbit_files([_BURST_20230111], auxdata_path=tmp_path)
+    assert "Could not pre-stage orbit file" in caplog.text
+    assert not (tmp_path / "Orbits").exists()

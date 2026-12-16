@@ -7,8 +7,8 @@ import sys
 from datetime import datetime
 from typing import Dict
 
-from sar.utils import simple_stac_builder
-from sar.utils import tiff_to_gtiff
+from sar.utils import simple_stac_builder, tiff_to_gtiff
+from sar.utils.orbit_files import prestage_orbit_files
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -113,6 +113,9 @@ for pol in input_dict["polarization"]:
 
     burst_paths = sorted(burst_paths)
     _log.info(f"{burst_paths=!r}")
+
+    # Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
+    prestage_orbit_files(bursts)
 
     input_prm_date = parse_date(input_dict["primary_date"])
     prm_filename = next(filter(lambda x: input_prm_date.strftime("%Y%m%d") in str(x), burst_paths), None)
