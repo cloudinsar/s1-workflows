@@ -27,7 +27,7 @@ repo_directory = Path(os.path.dirname(os.path.normpath(__file__).replace("//", "
 _log.info("repo_directory: " + str(repo_directory))
 
 
-urllib_retry = Retry(total=15, backoff_factor=2, status_forcelist={429, 500, 502, 503, 504})
+urllib_retry = Retry(total=15, backoff_factor=2, status_forcelist=Retry.RETRY_AFTER_STATUS_CODES | {500, 502, 504})
 adapter = requests.adapters.HTTPAdapter(max_retries=urllib_retry)
 robust_requests_session = requests.Session()
 # noinspection HttpUrlsUsage

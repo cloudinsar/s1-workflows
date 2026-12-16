@@ -20,9 +20,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import requests
 import requests.adapters
-from urllib3 import Retry
+
+from sar.utils.workflow_utils import urllib_retry
 
 _log = logging.getLogger(__name__)
 
@@ -30,10 +30,9 @@ _log = logging.getLogger(__name__)
 # SNAP checks the first state vector time against the orbit file validity, so keep a margin.
 _TIME_MARGIN = timedelta(minutes=10)
 
-# Fewer retries than robust_requests_session: this is a best-effort step and should not delay processing for long.
+# Like robust_requests_session, but with fewer retries: this is a best-effort step that should not delay processing.
 _session = requests.Session()
-_session.mount("https://", requests.adapters.HTTPAdapter(max_retries=Retry(total=4, backoff_factor=2)))
-
+_session.mount("https://", requests.adapters.HTTPAdapter(max_retries=urllib_retry.new(total=3)))
 
 def get_snap_auxdata_path() -> Path:
     """
