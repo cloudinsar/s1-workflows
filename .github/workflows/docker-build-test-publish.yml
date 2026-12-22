@@ -55,14 +55,14 @@ jobs:
         run: |
           set -euxo pipefail
           IMAGE_ID=ghcr.io/${{ github.repository_owner }}/$IMAGE_NAME
-          IMAGE_ID=$(echo $IMAGE_ID | tr '[A-Z]' '[a-z]')
+          IMAGE_ID=${IMAGE_ID,,}
           TIME_TAG=$(date +'%Y%m%dT%H%M')
           if [[ "${GITHUB_REF##*/}" != "main" && "${GITHUB_REF##*/}" != "master" ]]; then
             TIME_TAG="${TIME_TAG}-${GITHUB_REF##*/}"
           fi
-          echo "TIME_TAG=$TIME_TAG" >> $GITHUB_OUTPUT
-          docker tag $IMAGE_NAME $IMAGE_ID:$TIME_TAG
-          docker push $IMAGE_ID:$TIME_TAG
+          echo "TIME_TAG=$TIME_TAG" >> "$GITHUB_OUTPUT"
+          docker tag "$IMAGE_NAME" "$IMAGE_ID:$TIME_TAG"
+          docker push "$IMAGE_ID:$TIME_TAG"
 
   test-job:
     runs-on: ubuntu-latest
@@ -77,7 +77,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          
+
       - name: Log in to registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
@@ -85,10 +85,10 @@ jobs:
         run: |
           set -euxo pipefail
           IMAGE_ID=ghcr.io/${{ github.repository_owner }}/$IMAGE_NAME
-          IMAGE_ID=$(echo $IMAGE_ID | tr '[A-Z]' '[a-z]')
+          IMAGE_ID=${IMAGE_ID,,}
           docker run --rm \
-            -v $(pwd):/src \
+            -v "$PWD:/src" \
             -w /src \
             -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
             -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
-            $IMAGE_ID:$TIME_TAG bash /src/run_pytest.sh
+            "$IMAGE_ID:$TIME_TAG" bash /src/run_pytest.sh
