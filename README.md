@@ -51,3 +51,10 @@ The notebook relies on the supporting functions implemented in [`s1_burst_lib.py
 
 ## Get Started
 Clone the repository, explore the example notebooks, and start building your own cloud-native InSAR workflows with openEO.
+
+## Native Sentinel-1 GRD for SNAP
+
+The [GRD CWL tool](cwl/sar_grd_processing.cwl) retrieves one complete CDSE product by
+its exact SAFE name. It preserves the measurement samples, annotations and calibration
+tables in a ZIP. An optional SNAP graph extracts an uncalibrated amplitude window.
+See [running the GRD workflow](docs/grd.md) for local and openEO examples.

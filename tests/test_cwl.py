@@ -32,6 +32,8 @@ def test_cwl_validate():
             json_files_filtered = json_files_new
         elif str(name).startswith("sar_slc_preprocessing"):
             json_files_filtered = json_files_preprocessing
+        elif name.startswith("sar_grd_processing"):
+            json_files_filtered = [repository_root / "examples/grd.json"]
         assert json_files_filtered
         for j in json_files_filtered:
             cmd = ["cwltool", "--disable-color", "--debug", "--validate", str(cwl_file), j]
