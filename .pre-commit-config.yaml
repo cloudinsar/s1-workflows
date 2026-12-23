@@ -11,6 +11,12 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: check-xml
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.4
+    hooks:
+      - id: ruff-check
+        # Parse notebooks that use Python 3.12 f-strings.
+        args: [--select, TID251, --target-version, py312]
   - repo: https://github.com/akaihola/darker
     rev: v2.1.0
     hooks:

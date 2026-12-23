@@ -58,6 +58,11 @@ profile = "black"
 line-length = 120
 target-version = "py310"
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"requests.get".msg = "Use a retry-enabled session."
+"httpx.get".msg = "Use a retry-enabled client."
+"urllib.request.urlopen".msg = "Use a retry-enabled client."
+
 [tool.pytest.ini_options]
 testpaths = "tests"
 log_cli = 1
