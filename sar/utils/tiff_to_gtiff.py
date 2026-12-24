@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import exifread
-from osgeo import gdal, gdalconst
+from osgeo import gdal, gdalconst, osr
 
 gdal.UseExceptions()
 _log = logging.getLogger(__name__)
@@ -70,27 +70,23 @@ def tiff_to_gtiff(input_path, output_path=None, tiff_per_band=False) -> list:
         output_paths = []
 
         assert "<band_name>" in output_path, "When tiff_per_band is True, output_path should contain '<band_name>'"
-        
-        # No need to write the inbetween image to disk
-        driver = gdal.GetDriverByName('MEM')
-        ds_out = driver.CreateCopy(output_path, ds_in)
-        for i in range(1, ds_out.RasterCount + 1):
-            band = ds_out.GetRasterBand(i)
-            band.SetDescription(band_names[i - 1])
 
-        projection_in: str = ds_in.GetProjection()
+        # Read each band directly from the source instead of duplicating the full
+        # multi-band raster in a MEM dataset before splitting it.
+        spatial_ref = ds_in.GetSpatialRef()
+        projection_in = ds_in.GetProjection()
         if (
-                '["EPSG","4326"]' in projection_in  # default
-                and transform_in == [0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # meaning no geotransform
-                and (ds_in.RasterXSize > 360 or ds_in.RasterYSize > 90)
+            '["EPSG","4326"]' in projection_in  # default
+            and transform_in == [0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # meaning no geotransform
+            and (ds_in.RasterXSize > 360 or ds_in.RasterYSize > 90)
         ):
             # set CRS to webmercator, to avoid pixels going out of the CRS bounds:
-            ds_out.SetProjection("EPSG:3857")
-            # TODO: Remove GeoTiePoints
+            spatial_ref = osr.SpatialReference()
+            spatial_ref.ImportFromEPSG(3857)
         driver_tiff = gdal.GetDriverByName("GTiff")
-        for i in range(1, ds_out.RasterCount + 1):
+        for i in range(1, ds_in.RasterCount + 1):
             band_name = band_names[i - 1]
-            band_tmp = ds_out.GetRasterBand(i)
+            band_tmp = ds_in.GetRasterBand(i)
             output_path_band = output_path.replace("<band_name>", band_name)
             output_paths.append(output_path_band)
             ds_single = driver_tiff.Create(
@@ -99,16 +95,15 @@ def tiff_to_gtiff(input_path, output_path=None, tiff_per_band=False) -> list:
                 band_tmp.YSize,
                 1,
                 band_tmp.DataType,
-                options = ["TILED=YES", "COMPRESS=DEFLATE"],
+                options=["TILED=YES", "COMPRESS=DEFLATE", "NUM_THREADS=2"],
             )
-            ds_single.SetProjection(ds_out.GetProjection())
-            ds_single.SetSpatialRef(ds_out.GetSpatialRef())
-            ds_single.SetGeoTransform(ds_out.GetGeoTransform())
-            ds_single.SetStyleTable(ds_out.GetStyleTable())
+            ds_single.SetSpatialRef(spatial_ref)
+            ds_single.SetGeoTransform(ds_in.GetGeoTransform())
+            ds_single.SetStyleTable(ds_in.GetStyleTable())
 
             ds_single_band = ds_single.GetRasterBand(1)
             ds_single_band.WriteArray(band_tmp.ReadAsArray())
-            ds_single_band.SetDescription(band_tmp.GetDescription())
+            ds_single_band.SetDescription(band_name)
 
             ds_single_band.FlushCache()
             ds_single.FlushCache()  # saves to disk

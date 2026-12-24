@@ -1,5 +1,6 @@
 import contextlib
 import logging
+import threading
 import time
 import typing
 from datetime import datetime
@@ -8,6 +9,7 @@ from typing import Union
 
 import mock
 import numpy as np
+import psutil
 import pytest
 import rioxarray
 import time_machine
@@ -93,6 +95,53 @@ def auto_title(request) -> str:
     on the test's file and function name.
     """
     return request.node.nodeid
+
+
+def exec_workflow(*args, max_rss_mib: float | None = None, **kwargs):
+    """Log peak aggregate RSS of the workflow subprocesses in MiB.
+
+    Set max_rss_mib to fail the test if its sampled peak exceeds a budget.
+    RSS is sampled every 100 ms and includes SNAP, snaphu and other descendants.
+    """
+
+    if max_rss_mib is not None and not 0 < max_rss_mib < float("inf"):
+        raise ValueError("max_rss_mib must be a positive finite number")
+    parent = psutil.Process()
+    stop = threading.Event()
+    peak_rss = 0
+    sampling_error = None
+
+    def sample_memory():
+        nonlocal peak_rss, sampling_error
+        try:
+            while not stop.is_set():
+                rss = 0
+                for child in parent.children(recursive=True):
+                    try:
+                        rss += child.memory_info().rss
+                    except psutil.NoSuchProcess:
+                        # Short-lived commands may exit while their RSS is sampled.
+                        pass
+                peak_rss = max(peak_rss, rss)
+                stop.wait(0.1)
+        except Exception as exc:
+            sampling_error = exc
+
+    monitor = threading.Thread(target=sample_memory, daemon=True)
+    monitor.start()
+    try:
+        result = exec_proc(*args, **kwargs)
+    finally:
+        stop.set()
+        monitor.join()
+        peak_mib = peak_rss / 1024**2
+        _log.info(f"Workflow peak RSS: {peak_mib:.1f} MiB")
+
+    if sampling_error is not None:
+        raise RuntimeError("Could not sample workflow memory") from sampling_error
+    if max_rss_mib is not None:
+        assert peak_mib <= max_rss_mib, f"Workflow peak RSS {peak_mib:.1f} MiB exceeds {max_rss_mib} MiB"
+    return result
 
 
 class _Sleeper:

@@ -4,7 +4,7 @@ import sys
 from datetime import timedelta
 
 from sar.utils import simple_stac_builder, tiff_to_gtiff
-from sar.utils.orbit_files import prestage_orbit_files
+from sar.utils.burst_extraction import stage_bursts
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -53,37 +53,10 @@ bursts = retrieve_bursts_with_id_and_iw(
 bursts = sorted(bursts, key=lambda d: d['AbsoluteBurstId'])
 # If we do not pass the subswath as input parameter, we get it from the automatically selected burst with lowest number
 subswath = input_dict.get("sub_swath") if input_dict.get("sub_swath") is not None else bursts[0]["SwathIdentifier"]
-burst_paths = []
-for burst in bursts:
-    begin = parse_date(burst["BeginningDateTime"]).date()
-    end = parse_date(burst["EndingDateTime"]).date()
-    if "burst_id" in input_dict and input_dict["burst_id"]:
-        assert burst["BurstId"] == input_dict["burst_id"]
-    cmd = [
-        "bash",
-        "sentinel1_burst_extractor.sh",
-        "-n", burst["ParentProductName"],
-        "-p", input_dict["polarization"].lower(),
-        "-s", str(subswath.lower()),
-        "-r", str(burst["BurstId"]),
-        "-o", str(tmp_insar),
-    ]
-    _, output = exec_proc_retried(cmd, cwd=repo_directory / "utilities", write_output=False)
-    # get paths from stdout:
-    needle = "out_path: "
-    bursts_from_output = sorted(
-        [Path(line[len(needle):]).absolute() for line in output.split("\n") if line.startswith(needle)]
-    )
-    burst_paths.extend(bursts_from_output)
-    _log.info("seconds since start: " + str((datetime.now() - start_time).seconds))
-
-    if len(bursts_from_output) == 0:
-        raise Exception("No files found in command output: " + str(output))
-
+if input_dict.get("burst_id"):
+    assert all(burst["BurstId"] == input_dict["burst_id"] for burst in bursts)
+burst_paths = stage_bursts(bursts, input_dict["polarization"], subswath, tmp_insar)
 _log.info(f"{burst_paths=!r}")
-
-# Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
-prestage_orbit_files(bursts)
 
 date_to_path = {}
 for f in burst_paths:

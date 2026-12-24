@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Dict
 
 from sar.utils import simple_stac_builder, tiff_to_gtiff
-from sar.utils.orbit_files import prestage_orbit_files
+from sar.utils.burst_extraction import stage_bursts
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -84,38 +84,8 @@ for pol in input_dict["polarization"]:
             raise Exception(f"No bursts found for primary_date: {input_dict.get('primary_date')}, burst_id: {input_dict.get('burst_id')}, subswath: {input_dict.get('sub_swath')}")
         bursts.append(burst_primary[0])
 
-    burst_paths = []
-    for burst in bursts:
-        cmd = [
-            "bash",
-            "sentinel1_burst_extractor.sh",
-            "-n", burst["ParentProductName"],
-            "-p", pol.lower(),
-            "-s", str(input_dict["sub_swath"].lower()),
-            "-r", str(burst["BurstId"]),
-            "-o", str(tmp_insar),
-        ]
-        _, output = exec_proc_retried(cmd, cwd=repo_directory / "utilities", write_output=False)
-        # get paths from stdout:
-        needle = "out_path: "
-        bursts_from_output = sorted(
-            [
-                Path(line[len(needle):]).absolute()
-                for line in output.split("\n")
-                if line.startswith(needle)
-            ]
-        )
-        burst_paths.extend(bursts_from_output)
-        _log.info("seconds since start: " + str((datetime.now() - start_time).seconds))
-
-        if len(bursts_from_output) == 0:
-            raise Exception("No files found in command output: " + str(output))
-
-    burst_paths = sorted(burst_paths)
+    burst_paths = sorted(stage_bursts(bursts, pol, input_dict["sub_swath"], tmp_insar))
     _log.info(f"{burst_paths=!r}")
-
-    # Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
-    prestage_orbit_files(bursts)
 
     input_prm_date = parse_date(input_dict["primary_date"])
     prm_filename = next(filter(lambda x: input_prm_date.strftime("%Y%m%d") in str(x), burst_paths), None)

@@ -79,16 +79,33 @@ def setup_insar_environment():
         _log.info("adding SNAP to PATH")  # needed when running outside of docker
         os.environ["PATH"] = os.environ["PATH"] + ":/usr/local/esa-snap/bin"
 
+
+def get_cgroup_v2_paths() -> List[Path]:
+    """Find the process's cgroup and its ancestors, including a systemd scope on a host."""
+    root = Path("/sys/fs/cgroup")
+    try:
+        cgroup = next(
+            (line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines() if line.startswith("0::")), ""
+        )
+    except OSError:
+        cgroup = ""
+    path = root / cgroup.lstrip("/")
+    return [p for p in (path, *path.parents) if p == root or root in p.parents]
+
+
 def get_container_memory_limit_bytes() -> Optional[int]:
-    for path in ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"]:
+    paths = [path / "memory.max" for path in get_cgroup_v2_paths()]
+    paths.append(Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
+    limits = []
+    for path in paths:
         try:
-            value = Path(path).read_text().strip()
+            value = path.read_text().strip()
         except OSError:
             continue
         # cgroup v1 reports a huge number when there is no limit
         if value.isdigit() and int(value) < 2**60:
-            return int(value)
-    return None
+            limits.append(int(value))
+    return min(limits, default=None)
 
 
 def get_snap_xmx_arguments() -> List[str]:

@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from sar.utils import simple_stac_builder, tiff_to_gtiff
-from sar.utils.orbit_files import prestage_orbit_files
+from sar.utils.burst_extraction import stage_bursts
 from sar.utils.workflow_utils import *
 
 setup_insar_environment()
@@ -72,7 +72,6 @@ flattened_pairs = set()
 for pair in input_dict["InSAR_pairs"]:
     for date in pair:
         flattened_pairs.add(parse_date(date).date())
-burst_paths = []
 used_bursts = []
 for burst in bursts:
     begin = parse_date(burst["BeginningDateTime"]).date()
@@ -81,31 +80,8 @@ for burst in bursts:
         _log.info(f"Skipping burst {burst['BurstId']} ({begin} - {end})")
         continue
     used_bursts.append(burst)
-    cmd = [
-        "bash",
-        "sentinel1_burst_extractor.sh",
-        "-n", burst["ParentProductName"],
-        "-p", input_dict["polarization"].lower(),
-        "-s", str(input_dict["sub_swath"].lower()),
-        "-r", str(burst["BurstId"]),
-        "-o", str(tmp_insar),
-    ]
-    _, output = exec_proc_retried(cmd, cwd=repo_directory / "utilities", write_output=False)
-    # get paths from stdout:
-    needle = "out_path: "
-    bursts_from_output = sorted(
-        [Path(line[len(needle):]).absolute() for line in output.split("\n") if line.startswith(needle)]
-    )
-    burst_paths.extend(bursts_from_output)
-    _log.info("seconds since start: " + str((datetime.now() - start_time).seconds))
-
-    if len(bursts_from_output) == 0:
-        raise Exception("No files found in command output: " + str(output))
-
+burst_paths = stage_bursts(used_bursts, input_dict["polarization"], input_dict["sub_swath"], tmp_insar)
 _log.info(f"{burst_paths=!r}")
-
-# Avoid depending on step.esa.int for orbit files. Best-effort, SNAP still tries step.esa.int when this fails.
-prestage_orbit_files(used_bursts)
 
 asset_paths = []
 

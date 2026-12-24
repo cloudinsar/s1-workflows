@@ -113,7 +113,7 @@ def test_insar_new(script, input_dict_path, auto_title):
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    exec_proc([sys.executable, repository_root / "sar" / script, input_base64_json], cwd=tmp_dir)
+    exec_workflow([sys.executable, repository_root / "sar" / script, input_base64_json], cwd=tmp_dir, max_rss_mib=7000)
 
     json_files = list(tmp_dir.glob("*collection*.json"))
     assert json_files, "A *collection*.json file generated"
@@ -149,7 +149,7 @@ def test_insar(script, input_dict_path, auto_title):
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(exist_ok=True)
-    exec_proc([sys.executable, repository_root / "sar" / script, input_base64_json], cwd=tmp_dir)
+    exec_workflow([sys.executable, repository_root / "sar" / script, input_base64_json], cwd=tmp_dir, max_rss_mib=7000)
 
     json_files = list(tmp_dir.glob("*collection*.json"))
     assert json_files, "A *collection*.json file generated"
@@ -184,7 +184,7 @@ def test_sar_preprocessing(input_dict_path, auto_title):
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(exist_ok=True)
-    exec_proc([sys.executable, repository_root / script, input_base64_json], cwd=tmp_dir)
+    exec_workflow([sys.executable, repository_root / script, input_base64_json], cwd=tmp_dir, max_rss_mib=13000)
 
     json_files = list(tmp_dir.glob("*collection*.json"))
     assert json_files, "A *collection*.json file generated"
