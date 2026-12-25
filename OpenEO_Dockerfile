@@ -2,6 +2,10 @@
 # docker build -t openeo_insar:local . -f OpenEO_Dockerfile
 # docker run -it --memory=15G -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY --rm openeo_insar:local
 FROM ghcr.io/osgeo/gdal:ubuntu-small-3.10.0 AS runtime-base
+LABEL description="The main aim of the CLOUDInSAR project is to develop an open-source, cloud-based solution for processing and analyzing Sentinel-1 InSAR data."
+LABEL authors="Michele Claus, Emile Sonneveld"
+LABEL maintainer="michele.claus@eurac.edu, emile.sonneveld@vito.be"
+
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
@@ -82,9 +86,6 @@ RUN rm -rf ./*/update/backup && \
     echo 'd76a796d57a95eb42f82112932ccde3c2b8021bbd8be041b195b9bbc2622cee3  /tmp/snap-jars.sha256' | sha256sum -c -
 
 FROM runtime-base AS runtime
-LABEL description="The main aim of the CLOUDInSAR project is to develop an open-source, cloud-based solution for processing and analyzing Sentinel-1 InSAR data."
-LABEL authors="Michele Claus, Emile Sonneveld"
-LABEL maintainer="michele.claus@eurac.edu, emile.sonneveld@vito.be"
 
 COPY --from=tools-build /usr/local/esa-snap/ /usr/local/esa-snap/
 COPY --from=tools-build /tools/ /
