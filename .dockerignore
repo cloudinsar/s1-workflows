@@ -1,8 +1,20 @@
-.git
-
-# custom:
-output
-*2images*
-S1A_SLC_*
-S1B_SLC_*
-tmp*
+# The image only needs the runtime sources and build metadata. Exclude local
+# credentials, notebooks, test outputs and other workspace artifacts.
+**
+!OpenEO_Dockerfile
+!pyproject.toml
+!README.md
+!response.varfile
+!run_pytest.sh
+!update_snap.sh
+!.stac_schema_cache/
+!.stac_schema_cache/**
+!utilities/
+!utilities/**
+!snap_graphs/
+!snap_graphs/**
+!sar/
+!sar/**
+**/.git
+**/__pycache__/
+**/*.py[cod]

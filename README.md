@@ -51,3 +51,24 @@ The notebook relies on the supporting functions implemented in [`s1_burst_lib.py
 
 ## Get Started
 Clone the repository, explore the example notebooks, and start building your own cloud-native InSAR workflows with openEO.
+
+## Local performance checks
+
+The following command reports pytest timings and logs peak subprocess memory.
+
+```bash
+python -m pytest tests/test_insar.py --durations=0
+```
+
+The reported peak RSS is the maximum sampled sum of resident memory across workflow subprocesses. The tests
+pass their CWL memory budget as `max_rss_mib` to fail if the measured peak exceeds the budget. On a Linux host
+with systemd, a transient service can enforce the memory limit and report the kernel-accounted memory peak
+for the entire test, including its subprocesses.
+
+```bash
+systemd-run --user --wait --pipe -p MemoryAccounting=yes -p MemoryMax=7000M -p MemorySwapMax=0 -p CPUQuota=200% \
+  --working-directory="$PWD" --setenv="PATH=$PATH" "$(command -v python)" \
+  -m pytest tests/test_insar.py::test_insar_new --durations=0
+```
+
+The SLC preprocessing CWL workflow has a 13000 MiB memory budget.

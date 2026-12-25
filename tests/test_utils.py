@@ -69,3 +69,32 @@ def test_prestage_orbit_files_failure_is_not_fatal(tmp_path, caplog):
         orbit_files.prestage_orbit_files([_BURST_20230111], auxdata_path=tmp_path)
     assert "Could not pre-stage orbit file" in caplog.text
     assert not (tmp_path / "Orbits").exists()
+
+
+def test_snap_respects_nested_cgroup_memory_limit(monkeypatch):
+    from sar.utils import workflow_utils
+
+    files = {
+        "/proc/self/cgroup": "0::/example/scope",
+        "/sys/fs/cgroup/example/scope/memory.max": "max",
+        "/sys/fs/cgroup/example/memory.max": str(7000 * 1024**2),
+        "/sys/fs/cgroup/memory.max": "max",
+    }
+
+    def read_text(path):
+        try:
+            return files[str(path)]
+        except KeyError:
+            raise FileNotFoundError(path)
+
+    monkeypatch.setattr(workflow_utils.Path, "read_text", read_text)
+    assert workflow_utils.get_container_memory_limit_bytes() == 7000 * 1024**2
+    assert workflow_utils.get_snap_xmx_arguments() == ["-J-Xmx4900M"]
+
+
+def test_exec_workflow_checks_descendant_memory_budget():
+    # Allocate memory in a grandchild, so monitoring only the immediate child would miss it.
+    grandchild = "import time; data = bytearray(32 * 1024**2); time.sleep(0.5)"
+    child = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {grandchild!r}], check=True)"
+    with pytest.raises(AssertionError, match="Workflow peak RSS .* exceeds 32 MiB"):
+        exec_workflow([sys.executable, "-c", child], max_rss_mib=32)

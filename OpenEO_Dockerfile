@@ -1,103 +1,105 @@
-# docker build -t openeo_insar:1.56 . -f OpenEO_Dockerfile
-# docker run -it --memory=15G -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY --rm openeo_insar:1.56
-FROM ghcr.io/osgeo/gdal:ubuntu-small-3.10.0
+# syntax=docker/dockerfile:1
+# docker build -t openeo_insar:local . -f OpenEO_Dockerfile
+# docker run -it --memory=15G -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY --rm openeo_insar:local
+FROM ghcr.io/osgeo/gdal:ubuntu-small-3.10.0 AS runtime-base
 LABEL description="The main aim of the CLOUDInSAR project is to develop an open-source, cloud-based solution for processing and analyzing Sentinel-1 InSAR data."
 LABEL authors="Michele Claus, Emile Sonneveld"
 LABEL maintainer="michele.claus@eurac.edu, emile.sonneveld@vito.be"
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
-
 ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
-    LANG=C.UTF-8
+    LANG=C.UTF-8 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
 
-# Install necessary packages
 RUN apt-get -qq update && \
-    apt-get -qq install -y \
-        jq \
-        xmlstarlet \
-        zip \
-        default-jre \
+    apt-get -qq install -y --no-install-recommends \
         bc \
-        nano \
-        wget \
+        ca-certificates \
         curl \
+        fonts-dejavu-core \
+        jq \
+        libfontconfig1 \
+        libxext6 \
+        libxi6 \
+        libxrender1 \
+        libxtst6 \
         parallel \
-        dpkg \
-        software-properties-common && \
+        python3-venv \
+        wget \
+        xmlstarlet \
+        zip && \
     rm -rf /var/lib/apt/lists/*
 
-RUN add-apt-repository -y ppa:deadsnakes/ppa
+# Use the Python bindings shipped with GDAL.
+FROM runtime-base AS python-build
+ARG DRIVER_COMMIT=e8f9c00372128a5cba5a2c43e070db5827cc6360
 RUN apt-get -qq update && \
-    apt-get -qq install -y \
-      build-essential \
-      git \
-      python3.11 python3.11-distutils python3.11-dev python3.11-venv \
-      cmake \
-      autoconf \
-      libgfortran5
+    apt-get -qq install -y --no-install-recommends git && \
+    rm -rf /var/lib/apt/lists/*
 
-# Download and install jacksum and s5cmd
-RUN curl -sL -O 'https://s3.waw3-2.cloudferro.com/swift/v1/jacksum/jacksum_1.7.0-4.1_all.deb' && \
-    dpkg -i jacksum_1.7.0-4.1_all.deb && rm jacksum_1.7.0-4.1_all.deb && \
-    curl -sL -O 'https://github.com/peak/s5cmd/releases/download/v2.2.2/s5cmd_2.2.2_linux_amd64.deb' && \
-    dpkg -i s5cmd_2.2.2_linux_amd64.deb && rm s5cmd_2.2.2_linux_amd64.deb
-
-#COPY ./utilities /src/utilities/ # Copy at the end of file to avoid slow rebuilds
-ENV PATH="${PATH}:/src/utilities/"
-
-### Install esa-snap ###
-ENV SNAPVER=12
-
-RUN mkdir -p /src/esa-snap-docker
-COPY response.varfile /src/esa-snap-docker/response.varfile
-
-# install and update snap
-RUN wget -q -O /src/esa-snap-docker/esa-snap_all_unix_${SNAPVER}_0_0.sh "https://step.esa.int/downloads/${SNAPVER}.0/installers/esa-snap_all_linux-${SNAPVER}.0.0.sh" && \
-   sh /src/esa-snap-docker/esa-snap_all_unix_${SNAPVER}_0_0.sh -q -varfile /src/esa-snap-docker/response.varfile && \
-   rm -f /src/esa-snap-docker/esa-snap_all_unix_${SNAPVER}_0_0.sh
-
-# update SNAP
-COPY update_snap.sh /src/esa-snap-docker/update_snap.sh
-RUN bash /src/esa-snap-docker/update_snap.sh
-
-# add gpt to PATH
-ENV PATH="${PATH}:/usr/local/esa-snap/bin"
-
-# . /opt/venv/bin/activate -> has no effect in Docker, here we need the following line:
+RUN python3 -m venv --system-site-packages /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-RUN python3.11 -m venv /opt/venv && \
-    cd /src && \
-    mkdir -p sar && \
-    pip config set global.disable-pip-version-check true
-
-RUN cd /opt && \
-    git clone --no-checkout --depth 1 https://github.com/Open-EO/openeo-python-driver.git && \
-    cd /opt/openeo-python-driver && \
-    git fetch --depth=1 origin e8f9c00372128a5cba5a2c43e070db5827cc6360 && \
-    git checkout e8f9c00372128a5cba5a2c43e070db5827cc6360 && \
-    git submodule update --init --recursive --depth 1 && \
-    cd /opt/ && \
-    python3 -m pip install -e /opt/openeo-python-driver --config-settings editable_mode=compat
-
-COPY pyproject.toml /src/pyproject.toml
-RUN cd /src && \
-    python3 -m pip install -q -e . && \
-    python3 -m pip install -q --config-settings="--build-option=build_ext" --config-settings="--build-option=-I/usr/include/gdal" GDAL==`gdal-config --version`
-
-ENV PATH="${PATH}:/src/"
-
-RUN wget https://step.esa.int/thirdparties/snaphu/2.0.4/snaphu-v2.0.4_linux.zip && \
-    unzip -q -d /opt snaphu-v2.0.4_linux.zip && \
-    chmod +x /opt/snaphu-v2.0.4_linux/bin/snaphu && \
-    rm snaphu-v2.0.4_linux.zip
-ENV PATH="$PATH:/opt/snaphu-v2.0.4_linux/bin"
-
-# COPY . /src
-COPY ./.stac_schema_cache /src/.stac_schema_cache/
-COPY ./utilities /src/utilities/
-COPY ./snap_graphs/ /src/snap_graphs/
-COPY ./sar /src/sar/
-COPY *.sh /src/
+RUN git init /tmp/openeo-python-driver && \
+    git -C /tmp/openeo-python-driver remote add origin https://github.com/Open-EO/openeo-python-driver.git && \
+    git -C /tmp/openeo-python-driver fetch --depth=1 origin "$DRIVER_COMMIT" && \
+    git -C /tmp/openeo-python-driver checkout --detach FETCH_HEAD && \
+    git -C /tmp/openeo-python-driver submodule update --init --recursive --depth 1
 
 WORKDIR /src
+COPY pyproject.toml README.md ./
+COPY sar ./sar/
+# GDAL 3.10 in this image was compiled against the NumPy 1.x ABI.
+RUN python -m pip install -e . /tmp/openeo-python-driver "numpy<2" && \
+    python -m pip check && \
+    python -c "from osgeo import gdal_array"
+
+# Install upstream tools in a separate stage so only the final files are shipped.
+FROM runtime-base AS tools-build
+ADD --checksum=sha256:305de1d1b6135ee55b263190760ed6a5a44873519ff199e84525680dee6cd0f4 \
+    https://s3.waw3-2.cloudferro.com/swift/v1/jacksum/jacksum_1.7.0-4.1_all.deb /tmp/jacksum.deb
+ADD --checksum=sha256:392c385320cd5ffa435759a95af77c215553d967e4b1c0fffe52e4f14c29cf85 \
+    https://github.com/peak/s5cmd/releases/download/v2.2.2/s5cmd_2.2.2_linux_amd64.deb /tmp/s5cmd.deb
+ADD --checksum=sha256:02f2e10f3876c237eb58a003388245f2b433ab8bae20ab8a7a7b94b62e71b390 \
+    https://step.esa.int/thirdparties/snaphu/2.0.4/snaphu-v2.0.4_linux.zip /tmp/snaphu.zip
+RUN dpkg-deb -x /tmp/jacksum.deb /tools && \
+    dpkg-deb -x /tmp/s5cmd.deb /tools && \
+    unzip -q /tmp/snaphu.zip -d /tools/opt && \
+    chmod +x /tools/opt/snaphu-v2.0.4_linux/bin/snaphu
+
+ADD --checksum=sha256:cb7b891e96949d5c17c9535038badb394f591ff47e3adcdde04062b9114150e6 \
+    https://step.esa.int/downloads/12.0/installers/esa-snap_all_linux-12.0.0.sh /tmp/snap.sh
+COPY response.varfile update_snap.sh /tmp/
+RUN sh /tmp/snap.sh -q -varfile /tmp/response.varfile && \
+    timeout 15m bash /tmp/update_snap.sh
+
+WORKDIR /usr/local/esa-snap
+# The installer sizes the heap from the build host. Keep the 10G default for
+# uncapped runs. The workflows pass their own heap limit inside a container.
+RUN sed -i -E '/^#/!s/-Xmx[0-9]+[mMgG]/-Xmx10G/g' bin/gpt.vmoptions bin/pconvert.vmoptions etc/snap.conf
+
+# The updater keeps a second copy of replaced modules for rollback. Ship only
+# the active installation and check its JARs against the tested SNAP 12.0.1 set.
+RUN rm -rf ./*/update/backup && \
+    find . -type f -name '*.jar' -print0 | sort -z | xargs -0 sha256sum > /tmp/snap-jars.sha256 && \
+    echo 'd76a796d57a95eb42f82112932ccde3c2b8021bbd8be041b195b9bbc2622cee3  /tmp/snap-jars.sha256' | sha256sum -c -
+
+FROM runtime-base AS runtime
+
+COPY --from=tools-build /usr/local/esa-snap/ /usr/local/esa-snap/
+COPY --from=tools-build /tools/ /
+COPY --from=python-build /opt/venv/ /opt/venv/
+
+# Reuse SNAP's bundled Java runtime for jacksum as well.
+ENV JAVA_HOME=/usr/local/esa-snap/jre \
+    SNAPVER=12
+ENV PATH="/opt/venv/bin:/usr/local/esa-snap/bin:/usr/local/esa-snap/jre/bin:/opt/snaphu-v2.0.4_linux/bin:/src/utilities:/src:$PATH"
+
+WORKDIR /src
+COPY pyproject.toml README.md /src/
+COPY .stac_schema_cache /src/.stac_schema_cache/
+COPY utilities /src/utilities/
+COPY snap_graphs /src/snap_graphs/
+COPY sar /src/sar/
+COPY run_pytest.sh update_snap.sh /src/

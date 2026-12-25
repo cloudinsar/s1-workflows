@@ -32,6 +32,7 @@ dev = [
     "pytest-cov",
     "pytest-xdist",
     "pytest-timeout",
+    "psutil>=5.9",
     "PyYAML>=5.3.1",
     "rioxarray>=0.13.0",
     "Pillow",
